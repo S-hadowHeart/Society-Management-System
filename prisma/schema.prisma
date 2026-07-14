@@ -1,0 +1,210 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  ADMIN
+  COMMITTEE
+  RESIDENT
+}
+
+enum ComplaintStatus {
+  PENDING
+  ASSIGNED
+  IN_PROGRESS
+  RESOLVED
+  CLOSED
+}
+
+enum ComplaintPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum ServiceRequestStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+}
+
+enum BillStatus {
+  UNPAID
+  PAID
+  OVERDUE
+}
+
+enum PaymentStatus {
+  SUCCESS
+  PENDING
+  FAILED
+}
+
+model User {
+  id                    Int       @id @default(autoincrement())
+  email                 String    @unique
+  password              String
+  role                  Role
+  isActive              Boolean   @default(true)
+  refreshToken          String?
+  resetPasswordToken    String?
+  resetPasswordExpires  DateTime?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  resident              Resident?
+  committeeMember       CommitteeMember?
+
+  createdAnnouncements  Announcement[]     @relation("AnnouncementCreator")
+  complaints            Complaint[]        @relation("ComplaintResident")
+  assignedComplaints    Complaint[]        @relation("ComplaintAssignee")
+  serviceRequests       ServiceRequest[]   @relation("ServiceRequester")
+  bills                 MaintenanceBill[]  @relation("BillResident")
+  payments              Payment[]          @relation("PaymentResident")
+  auditLogs             AuditLog[]
+
+  @@map("users")
+}
+
+model Resident {
+  id             Int      @id @default(autoincrement())
+  userId         Int      @unique
+  user           User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name           String
+  phone          String
+  flatNumber     String
+  building       String
+  familyMembers  Int      @default(1)
+  occupation     String?
+  photo          String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  @@index([building])
+  @@index([flatNumber])
+  @@map("residents")
+}
+
+model CommitteeMember {
+  id                      Int      @id @default(autoincrement())
+  userId                  Int      @unique
+  user                    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  name                    String
+  phone                   String
+  designation             String?
+  canPublishAnnouncement  Boolean  @default(false)
+  createdAt               DateTime @default(now())
+  updatedAt               DateTime @updatedAt
+
+  @@map("committee_members")
+}
+
+model Announcement {
+  id            Int      @id @default(autoincrement())
+  title         String
+  description   String
+  createdById   Int
+  createdBy     User     @relation("AnnouncementCreator", fields: [createdById], references: [id])
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  @@map("announcements")
+}
+
+model Complaint {
+  id            Int                @id @default(autoincrement())
+  title         String
+  description   String
+  category      String
+  priority      ComplaintPriority  @default(MEDIUM)
+  status        ComplaintStatus    @default(PENDING)
+  residentId    Int
+  resident      User               @relation("ComplaintResident", fields: [residentId], references: [id])
+  assignedToId  Int?
+  assignedTo    User?              @relation("ComplaintAssignee", fields: [assignedToId], references: [id])
+  images        ComplaintImage[]
+  createdAt     DateTime           @default(now())
+  updatedAt     DateTime           @updatedAt
+
+  @@index([status])
+  @@index([priority])
+  @@map("complaints")
+}
+
+model ComplaintImage {
+  id           Int       @id @default(autoincrement())
+  complaintId  Int
+  complaint    Complaint @relation(fields: [complaintId], references: [id], onDelete: Cascade)
+  imagePath    String
+  createdAt    DateTime  @default(now())
+
+  @@map("complaint_images")
+}
+
+model ServiceRequest {
+  id             Int                    @id @default(autoincrement())
+  type           String
+  description    String?
+  status         ServiceRequestStatus   @default(PENDING)
+  requestedById  Int
+  requestedBy    User                   @relation("ServiceRequester", fields: [requestedById], references: [id])
+  createdAt      DateTime               @default(now())
+  updatedAt      DateTime               @updatedAt
+
+  @@index([status])
+  @@map("service_requests")
+}
+
+model MaintenanceBill {
+  id          Int         @id @default(autoincrement())
+  month       String
+  amount      Decimal     @db.Decimal(10, 2)
+  dueDate     DateTime
+  penalty     Decimal     @default(0) @db.Decimal(10, 2)
+  status      BillStatus  @default(UNPAID)
+  residentId  Int
+  resident    User        @relation("BillResident", fields: [residentId], references: [id])
+  payments    Payment[]
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  @@index([status])
+  @@index([month])
+  @@map("maintenance_bills")
+}
+
+model Payment {
+  id             Int            @id @default(autoincrement())
+  billId         Int
+  bill           MaintenanceBill @relation(fields: [billId], references: [id])
+  residentId     Int
+  resident       User           @relation("PaymentResident", fields: [residentId], references: [id])
+  amount         Decimal        @db.Decimal(10, 2)
+  paymentMode    String
+  transactionId  String?
+  paymentDate    DateTime       @default(now())
+  status         PaymentStatus  @default(SUCCESS)
+  createdAt      DateTime       @default(now())
+
+  @@map("payments")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int?
+  user       User?    @relation(fields: [userId], references: [id])
+  action     String
+  module     String
+  ip         String?
+  createdAt  DateTime @default(now())
+
+  @@index([module])
+  @@index([createdAt])
+  @@map("audit_logs")
+}
