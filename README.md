@@ -8,6 +8,9 @@ committee management, announcements, complaint tracking with image uploads,
 service requests, maintenance billing, payments, dashboards, reports, and
 audit logs.
 
+<img width="1520" height="949" alt="image" src="https://github.com/user-attachments/assets/abbe5d70-5d80-48f7-994f-ac290c5e9c5f" />
+
+
 ---
 
 ## Tech Stack
